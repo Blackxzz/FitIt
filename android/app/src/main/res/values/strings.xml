@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FIT-IT</string>
+    <string name="title_activity_main">FIT-IT</string>
+    <string name="package_name">com.fitit.dietcompanion</string>
+    <string name="custom_url_scheme">com.fitit.dietcompanion</string>
+</resources>

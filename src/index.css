@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Malayalam", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-canvas: #09090B;
+  --color-surface: #111315;
+  --color-surface-muted: #1A1D20;
+  --color-border-warm: #23272B;
+  --color-ink: #F4F5F6;
+  --color-ink-muted: #9CA6A2;
+  --color-forest: #147C5B;
+  --color-forest-dark: #10694C;
+  --color-sage: #0E241C;
+  --color-sage-border: #1F5441;
+  --color-amber-soft: #271C08;
+  --color-amber-ink: #FCD34D;
+  --color-rose-soft: #2A1215;
+  --color-rose-ink: #FCA5A5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+  }
+}
+
+/* Subtle horizontal scrollbar hiding for 30-day strip */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth fade-up entrance for tab transitions */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Safe area padding for mobile notch / status bar & bottom nav */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
