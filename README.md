@@ -1,6 +1,6 @@
 # FitIt — My 30-Day Diet & Health Companion
 
-A mobile-friendly personal diet tracker and Gemini-powered food assistant built for **Noel Thomas** (23Y, Male) using React, Vite, Tailwind CSS, TypeScript, and the official `@google/genai` SDK (`gemini-2.5-flash`).
+A mobile-friendly personal diet tracker and Gemini-powered food assistant built for **Noel Thomas** (23Y, Male) using React, Vite, Tailwind CSS, TypeScript, and the official `@google/genai` SDK (`gemini-3.5-flash-lite`).
 
 ## Features
 

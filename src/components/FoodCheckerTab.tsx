@@ -356,7 +356,7 @@ export const FoodCheckerTab: React.FC<FoodCheckerTabProps> = ({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing with Gemini 2.5 Flash...
+                Analyzing with Gemini 3.5 Flash-Lite...
               </>
             ) : (
               <>
@@ -385,7 +385,7 @@ export const FoodCheckerTab: React.FC<FoodCheckerTabProps> = ({
                       {latestResult.verdictLabel}
                     </span>
                     <span className="text-[11px] font-medium text-[#9CA6A2]">
-                      gemini-2.5-flash · {latestResult.language}
+                      gemini-3.5-flash-lite · {latestResult.language}
                     </span>
                   </div>
 

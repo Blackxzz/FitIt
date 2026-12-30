@@ -63,7 +63,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTestMessage(null);
     try {
       await testGeminiConnection(keyToTest);
-      setTestMessage({ ok: true, text: 'Connected to gemini-2.5-flash successfully!' });
+      setTestMessage({ ok: true, text: 'Connected to gemini-3.5-flash-lite successfully!' });
     } catch (err) {
       setTestMessage({ ok: false, text: formatGeminiError(err) });
     } finally {
@@ -145,7 +145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type={showKey ? 'text' : 'password'}
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="AIza..."
+                placeholder="AIza... or AQ..."
                 className="w-full rounded-xl border border-[#2A3036] bg-[#16191C] py-2.5 pl-3 pr-10 font-mono text-xs text-[#F4F5F6] placeholder:text-[#6E7874] focus:border-[#10B981] focus:bg-[#0F1214] focus:outline-none focus:ring-2 focus:ring-[#10B981]/20"
               />
               <button

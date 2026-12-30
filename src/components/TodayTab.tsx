@@ -43,6 +43,7 @@ interface TodayTabProps {
   onToggleWalkMeal: (meal: 'breakfast' | 'lunch' | 'dinner') => void;
   onOpenWeeklyPlan: () => void;
   onQuickCheckFood: (mealSlot: MealKey) => void;
+  onOpenWalkTab: () => void;
 }
 
 const MEAL_ORDER: MealKey[] = ['breakfast', 'lunch', 'evening', 'dinner'];
@@ -63,6 +64,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   onToggleWalkMeal,
   onOpenWeeklyPlan,
   onQuickCheckFood,
+  onOpenWalkTab,
 }) => {
   const [showFullGrid, setShowFullGrid] = useState(false);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -585,27 +587,60 @@ export const TodayTab: React.FC<TodayTabProps> = ({
                 {walkMet ? 'Done ✓' : 'Mark Done'}
               </button>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[11px] font-medium text-[#6E7874]">After:</span>
-              {(['breakfast', 'lunch', 'dinner'] as const).map((slot) => {
-                const active = Boolean(currentProgress.walkMeals?.[slot]);
-                return (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => onToggleWalkMeal(slot)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize transition ${
-                      active
-                        ? 'bg-[#147C5B] text-white'
-                        : 'bg-[#1A1D20] text-[#9CA6A2] hover:bg-[#252A2E] hover:text-[#F4F5F6]'
-                    }`}
-                  >
-                    {active ? '✓ ' : ''}
-                    {slot}
-                  </button>
-                );
-              })}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] font-medium text-[#6E7874]">After:</span>
+                {(['breakfast', 'lunch', 'dinner'] as const).map((slot) => {
+                  const active = Boolean(currentProgress.walkMeals?.[slot]);
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => onToggleWalkMeal(slot)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold capitalize transition ${
+                        active
+                          ? 'bg-[#147C5B] text-white'
+                          : 'bg-[#1A1D20] text-[#9CA6A2] hover:bg-[#252A2E] hover:text-[#F4F5F6]'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {slot}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={onOpenWalkTab}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0E241C] px-2.5 py-1 text-[11px] font-bold text-[#6EE7B7] transition hover:bg-[#143328]"
+              >
+                Track / Watch →
+              </button>
             </div>
+            {(currentProgress.watchMetrics?.steps || currentProgress.watchMetrics?.heartRateLatestBpm || (currentProgress.walkSessions?.length ?? 0) > 0) && (
+              <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 border-t border-[#23272B] pt-2 text-[11px] text-[#9CA6A2] tabular-nums">
+                {currentProgress.watchMetrics?.steps ? (
+                  <span>
+                    <strong className="text-[#F4F5F6]">{currentProgress.watchMetrics.steps.toLocaleString()}</strong> steps
+                  </span>
+                ) : null}
+                {currentProgress.watchMetrics?.heartRateLatestBpm ? (
+                  <span>
+                    <strong className="text-[#FCA5A5]">{currentProgress.watchMetrics.heartRateLatestBpm}</strong> BPM
+                  </span>
+                ) : null}
+                {currentProgress.watchMetrics?.spo2LatestPct ? (
+                  <span>
+                    SpO2 <strong className="text-[#93C5FD]">{Math.round(currentProgress.watchMetrics.spo2LatestPct)}%</strong>
+                  </span>
+                ) : null}
+                {(currentProgress.walkSessions?.length ?? 0) > 0 && (
+                  <span>
+                    <strong className="text-[#6EE7B7]">{currentProgress.walkSessions!.length}</strong> logged walk{currentProgress.walkSessions!.length === 1 ? '' : 's'}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </section>
       </div>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   ClipboardList,
+  Footprints,
   MessageCircle,
   Settings,
   SunMedium,
@@ -11,6 +12,7 @@ import { FoodCheckerTab } from './components/FoodCheckerTab';
 import { LabsTab } from './components/LabsTab';
 import { SettingsModal } from './components/SettingsModal';
 import { TodayTab } from './components/TodayTab';
+import { WalkTab } from './components/WalkTab';
 import { WeeklyPlanModal } from './components/WeeklyPlanModal';
 import { USER_PROFILE } from './data/healthData';
 import type {
@@ -20,6 +22,8 @@ import type {
   FoodCheckEntry,
   MealKey,
   TabId,
+  WalkSession,
+  WatchMetrics,
 } from './types';
 import {
   createEmptyProgress,
@@ -45,7 +49,8 @@ const NAV_ITEMS: Array<{
   icon: React.FC<{ className?: string }>;
 }> = [
   { id: 'today', label: "Today's Plan", shortLabel: 'Today', icon: SunMedium },
-  { id: 'check', label: 'Can I Eat This?', shortLabel: 'Check Food', icon: Camera },
+  { id: 'walk', label: 'Walk & Watch', shortLabel: 'Walk', icon: Footprints },
+  { id: 'check', label: 'Can I Eat This?', shortLabel: 'Check', icon: Camera },
   { id: 'chat', label: 'Diet Q&A Chat', shortLabel: 'Ask AI', icon: MessageCircle },
   { id: 'labs', label: 'Lab Summary', shortLabel: 'Labs', icon: ClipboardList },
 ];
@@ -190,6 +195,45 @@ export default function App() {
     setActiveTab('check');
   };
 
+  const handleSaveWalkSession = (session: WalkSession) => {
+    updateCurrentDay((prev) => {
+      const nextSessions = [session, ...(prev.walkSessions ?? [])];
+      const totalMins = Math.round(
+        nextSessions.reduce((sum, s) => sum + s.durationSec, 0) / 60,
+      );
+      const nextWalkMeals =
+        session.mealSlot !== 'any'
+          ? { ...prev.walkMeals, [session.mealSlot]: true }
+          : prev.walkMeals;
+      return {
+        ...prev,
+        walkSessions: nextSessions,
+        walkMinutes: Math.max(prev.walkMinutes, totalMins),
+        walkDone: prev.walkDone || totalMins >= USER_PROFILE.walkTargetMin || session.durationSec >= 60,
+        walkMeals: nextWalkMeals,
+      };
+    });
+  };
+
+  const handleDeleteWalkSession = (id: string) => {
+    updateCurrentDay((prev) => {
+      const nextSessions = (prev.walkSessions ?? []).filter((s) => s.id !== id);
+      return {
+        ...prev,
+        walkSessions: nextSessions,
+      };
+    });
+  };
+
+  const handleSaveWatchMetrics = (metrics: WatchMetrics) => {
+    updateCurrentDay((prev) => ({
+      ...prev,
+      watchMetrics: metrics,
+      walkMinutes: Math.max(prev.walkMinutes, metrics.exerciseMinutes || 0),
+      walkDone: prev.walkDone || (metrics.exerciseMinutes || 0) >= USER_PROFILE.walkTargetMin,
+    }));
+  };
+
   const handleAddFoodCheck = (entry: FoodCheckEntry) => {
     setFoodChecks((prev) => [entry, ...prev].slice(0, 12));
   };
@@ -324,6 +368,17 @@ export default function App() {
               onToggleWalkMeal={handleToggleWalkMeal}
               onOpenWeeklyPlan={() => setWeeklyPlanOpen(true)}
               onQuickCheckFood={handleQuickCheckFood}
+              onOpenWalkTab={() => setActiveTab('walk')}
+            />
+          )}
+
+          {activeTab === 'walk' && (
+            <WalkTab
+              selectedDate={selectedDate}
+              currentProgress={currentProgress}
+              onSaveWalkSession={handleSaveWalkSession}
+              onDeleteWalkSession={handleDeleteWalkSession}
+              onSaveWatchMetrics={handleSaveWatchMetrics}
             />
           )}
 
@@ -359,7 +414,7 @@ export default function App() {
         aria-label="Mobile navigation"
         className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#23272B] bg-[#09090B]/95 backdrop-blur-md md:hidden"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-4 px-2 pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-5 px-1 pt-2">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;

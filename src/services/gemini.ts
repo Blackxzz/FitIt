@@ -13,7 +13,35 @@ import type {
 } from '../types';
 import { getMealPlanForDate } from '../utils/storage';
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
+];
+
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  request: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
+) {
+  let lastError: unknown;
+  for (const model of GEMINI_FALLBACK_MODELS) {
+    try {
+      return await ai.models.generateContent({ ...request, model });
+    } catch (err) {
+      lastError = err;
+      const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      const retryable =
+        msg.includes('503') ||
+        msg.includes('unavailable') ||
+        msg.includes('high demand') ||
+        msg.includes('404') ||
+        msg.includes('not_found') ||
+        msg.includes('not found');
+      if (!retryable) throw err;
+    }
+  }
+  throw lastError;
+}
 
 function buildPlanContextText(): string {
   return WEEKLY_DIET_PLAN.map(
@@ -24,6 +52,15 @@ function buildPlanContextText(): string {
 
 function buildDietChatSystemInstruction(todayProgress?: DailyProgress): string {
   const todayPlan = todayProgress ? getMealPlanForDate(todayProgress.date) : null;
+  const watch = todayProgress?.watchMetrics;
+  const watchBlock = watch
+    ? `\n- Watch/Health Connect vitals: ${watch.steps.toLocaleString()} steps, ${(watch.distanceMeters / 1000).toFixed(2)} km, ${Math.round(watch.caloriesKcal)} kcal${watch.heartRateLatestBpm ? `, Heart Rate ${watch.heartRateLatestBpm} BPM (avg ${watch.heartRateAvgBpm ?? 'N/A'})` : ''}${watch.spo2LatestPct ? `, SpO2 ${Math.round(watch.spo2LatestPct)}%` : ''}${watch.exerciseMinutes ? `, ${watch.exerciseMinutes} active min` : ''}`
+    : '';
+  const walkSessionsBlock =
+    todayProgress?.walkSessions && todayProgress.walkSessions.length > 0
+      ? `\n- Logged walk sessions today: ${todayProgress.walkSessions.length} (${Math.round(todayProgress.walkSessions.reduce((s, w) => s + w.durationSec, 0) / 60)} min total)`
+      : '';
+
   const progressBlock = todayProgress
     ? `\n\nToday's Logged Progress (${todayProgress.date}, ${todayPlan?.day ?? ''}):
 - Breakfast completed: ${todayProgress.meals.breakfast ? 'Yes' : 'No'}
@@ -32,7 +69,7 @@ function buildDietChatSystemInstruction(todayProgress?: DailyProgress): string {
 - Dinner completed: ${todayProgress.meals.dinner ? 'Yes' : 'No'}
 - Water drank: ${(todayProgress.waterMl / 1000).toFixed(2)}L / ${(USER_PROFILE.dailyWaterTargetMl / 1000).toFixed(1)}L
 - Sunlight: ${todayProgress.sunlightDone ? `Done (${todayProgress.sunlightMinutes || 15} min)` : 'Not yet'}
-- Post-meal walk: ${todayProgress.walkDone ? `Done (${todayProgress.walkMinutes || 10} min)` : 'Not yet'}`
+- Post-meal walk: ${todayProgress.walkDone ? `Done (${todayProgress.walkMinutes || 10} min)` : 'Not yet'}${watchBlock}${walkSessionsBlock}`
     : '';
 
   return `${BASE_SYSTEM_INSTRUCTION}
@@ -73,6 +110,9 @@ export function formatGeminiError(err: unknown): string {
   if (lower.includes('api_key_invalid') || lower.includes('api key not valid') || lower.includes('401')) {
     return 'Your Gemini API key appears invalid. Please double-check it in Settings.';
   }
+  if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand')) {
+    return 'Gemini is temporarily busy. Please try again in a few seconds.';
+  }
   if (lower.includes('quota') || lower.includes('429') || lower.includes('rate limit')) {
     return 'Gemini API rate limit or quota reached. Wait a moment and try again.';
   }
@@ -87,8 +127,7 @@ export function formatGeminiError(err: unknown): string {
 
 export async function testGeminiConnection(apiKey: string): Promise<void> {
   const ai = new GoogleGenAI({ apiKey });
-  await ai.models.generateContent({
-    model: GEMINI_MODEL,
+  await generateWithFallback(ai, {
     contents: 'Reply with OK.',
   });
 }
@@ -124,8 +163,7 @@ IMPORTANT:
 - In "quickTip", give one practical Kerala-friendly tip on how to balance it (e.g., eat salad/protein first, reduce rice portion, take a 10–15 min post-meal walk, drink extra water).
 - If the image is not food, set verdict to "caution", note it isn't recognizable food, and ask for a clearer meal photo.`;
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+  const response = await generateWithFallback(ai, {
     contents: [
       {
         role: 'user',
@@ -241,8 +279,7 @@ export async function askDietChatWithGemini(params: {
     },
   ];
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
+  const response = await generateWithFallback(ai, {
     contents,
     config: {
       systemInstruction: buildDietChatSystemInstruction(todayProgress),

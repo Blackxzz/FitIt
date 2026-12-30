@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
+        registerPlugin(HealthConnectPlugin.class);
         EdgeToEdge.enable(
             this,
             SystemBarStyle.dark(Color.parseColor("#09090B")),

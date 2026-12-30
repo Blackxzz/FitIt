@@ -1,4 +1,4 @@
-export type TabId = 'today' | 'check' | 'chat' | 'labs';
+export type TabId = 'today' | 'walk' | 'check' | 'chat' | 'labs';
 
 export type DayOfWeek =
   | 'Monday'
@@ -18,6 +18,35 @@ export interface MealPlanDay {
   note?: string;
 }
 
+export interface WatchMetrics {
+  date: string;
+  steps: number;
+  distanceMeters: number;
+  caloriesKcal: number;
+  heartRateLatestBpm?: number;
+  heartRateAvgBpm?: number;
+  heartRateMinBpm?: number;
+  heartRateMaxBpm?: number;
+  spo2LatestPct?: number;
+  exerciseMinutes: number;
+  lastSyncedAt: string;
+  sourcePackages: string[];
+  source: 'health_connect' | 'manual';
+}
+
+export interface WalkSession {
+  id: string;
+  date: string;
+  mealSlot: 'breakfast' | 'lunch' | 'dinner' | 'any';
+  startedAt: string;
+  durationSec: number;
+  distanceMeters: number;
+  steps: number;
+  caloriesKcal: number;
+  mode: 'gps' | 'motion' | 'timer';
+  avgHrBpm?: number;
+}
+
 export interface DailyProgress {
   date: string; // YYYY-MM-DD
   meals: Record<MealKey, boolean>;
@@ -27,6 +56,8 @@ export interface DailyProgress {
   walkDone: boolean;
   walkMinutes: number; // Target: 10-15 min
   walkMeals: Partial<Record<'breakfast' | 'lunch' | 'dinner', boolean>>;
+  watchMetrics?: WatchMetrics;
+  walkSessions?: WalkSession[];
 }
 
 export type LabStatus = 'normal' | 'borderline' | 'high' | 'low';

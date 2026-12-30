@@ -141,7 +141,7 @@ export const DietChatTab: React.FC<DietChatTabProps> = ({
               Personal Diet Q&amp;A
             </h2>
             <p className="text-[11px] text-[#9CA6A2]">
-              Pre-loaded with your labs &amp; 7-day Kerala plan · gemini-2.5-flash
+              Pre-loaded with your labs &amp; 7-day Kerala plan · gemini-3.5-flash-lite
             </p>
           </div>
         </div>
