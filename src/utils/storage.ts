@@ -3,7 +3,10 @@ import type {
   AppSettings,
   ChatMessage,
   DailyProgress,
+  FoodCatalogItem,
   FoodCheckEntry,
+  LoggedFoodItem,
+  MealKey,
   MealPlanDay,
 } from '../types';
 
@@ -12,6 +15,7 @@ const KEYS = {
   settings: 'fitit_noel_settings_v1',
   foodChecks: 'fitit_noel_food_checks_v1',
   chat: 'fitit_noel_chat_v1',
+  customFoods: 'fitit_noel_custom_foods_v1',
 };
 
 export function toDateKey(date: Date = new Date()): string {
@@ -80,6 +84,63 @@ export function createEmptyProgress(dateKey: string): DailyProgress {
   };
 }
 
+export function getMealLoggedItems(progress: DailyProgress, mealKey: MealKey): LoggedFoodItem[] {
+  return progress.foodLogs?.[mealKey] ?? [];
+}
+
+export function isMealDone(progress: DailyProgress, mealKey: MealKey): boolean {
+  return Boolean(progress.meals[mealKey]) || getMealLoggedItems(progress, mealKey).length > 0;
+}
+
+export function getDailyNutritionTotals(progress: DailyProgress): {
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  itemCount: number;
+  safeCount: number;
+  cautionCount: number;
+  avoidCount: number;
+} {
+  const keys: MealKey[] = ['breakfast', 'lunch', 'evening', 'dinner'];
+  let calories = 0;
+  let proteinG = 0;
+  let carbsG = 0;
+  let fatG = 0;
+  let fiberG = 0;
+  let itemCount = 0;
+  let safeCount = 0;
+  let cautionCount = 0;
+  let avoidCount = 0;
+
+  for (const key of keys) {
+    for (const item of getMealLoggedItems(progress, key)) {
+      itemCount += 1;
+      calories += item.calories;
+      proteinG += item.proteinG;
+      carbsG += item.carbsG;
+      fatG += item.fatG;
+      fiberG += item.fiberG;
+      if (item.healthTag === 'safe') safeCount += 1;
+      else if (item.healthTag === 'caution') cautionCount += 1;
+      else avoidCount += 1;
+    }
+  }
+
+  return {
+    calories: Math.round(calories),
+    proteinG: Math.round(proteinG * 10) / 10,
+    carbsG: Math.round(carbsG * 10) / 10,
+    fatG: Math.round(fatG * 10) / 10,
+    fiberG: Math.round(fiberG * 10) / 10,
+    itemCount,
+    safeCount,
+    cautionCount,
+    avoidCount,
+  };
+}
+
 export function getDayCompletionScore(progress: DailyProgress): {
   completed: number;
   total: number;
@@ -87,10 +148,10 @@ export function getDayCompletionScore(progress: DailyProgress): {
   mealsDone: number;
 } {
   const mealsDone =
-    Number(progress.meals.breakfast) +
-    Number(progress.meals.lunch) +
-    Number(progress.meals.evening) +
-    Number(progress.meals.dinner);
+    Number(isMealDone(progress, 'breakfast')) +
+    Number(isMealDone(progress, 'lunch')) +
+    Number(isMealDone(progress, 'evening')) +
+    Number(isMealDone(progress, 'dinner'));
   const waterDone = progress.waterMl >= USER_PROFILE.dailyWaterTargetMl ? 1 : 0;
   const sunDone = progress.sunlightDone || progress.sunlightMinutes >= USER_PROFILE.sunlightTargetMin ? 1 : 0;
   const walkDone = progress.walkDone || progress.walkMinutes >= USER_PROFILE.walkTargetMin ? 1 : 0;
@@ -186,6 +247,14 @@ export function loadChatMessages(): ChatMessage[] {
 
 export function saveChatMessages(messages: ChatMessage[]): void {
   safeWriteJson(KEYS.chat, messages.slice(-60));
+}
+
+export function loadCustomFoods(): FoodCatalogItem[] {
+  return safeReadJson<FoodCatalogItem[]>(KEYS.customFoods, []);
+}
+
+export function saveCustomFoods(items: FoodCatalogItem[]): void {
+  safeWriteJson(KEYS.customFoods, items.slice(0, 100));
 }
 
 export function resetAllData(): void {

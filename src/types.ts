@@ -47,9 +47,54 @@ export interface WalkSession {
   avgHrBpm?: number;
 }
 
+export type FoodCategory =
+  | 'kerala'
+  | 'protein'
+  | 'grains'
+  | 'veg'
+  | 'fruits'
+  | 'snacks'
+  | 'dairy'
+  | 'drinks';
+
+export interface FoodCatalogItem {
+  id: string;
+  name: string;
+  malayalam?: string;
+  keywords: string[];
+  category: FoodCategory;
+  defaultServing: string;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  healthTag: FoodVerdict;
+  labNote: string;
+  isCustom?: boolean;
+}
+
+export interface LoggedFoodItem {
+  id: string;
+  catalogId?: string;
+  name: string;
+  servingLabel: string;
+  quantity: number;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  fiberG: number;
+  healthTag: FoodVerdict;
+  labNote?: string;
+  loggedAt: string;
+  source: 'catalog' | 'gemini' | 'manual' | 'plan';
+}
+
 export interface DailyProgress {
   date: string; // YYYY-MM-DD
   meals: Record<MealKey, boolean>;
+  foodLogs?: Partial<Record<MealKey, LoggedFoodItem[]>>;
   waterMl: number; // Target: 3000 ml (3L)
   sunlightDone: boolean;
   sunlightMinutes: number; // Target: 15-20 min

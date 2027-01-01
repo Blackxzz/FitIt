@@ -13,18 +13,22 @@ import {
   Minus,
   Plus,
   Sun,
+  Trash2,
   Utensils,
 } from 'lucide-react';
 import { MEAL_META, USER_PROFILE } from '../data/healthData';
-import type { DailyProgress, MealKey } from '../types';
+import type { DailyProgress, FoodVerdict, MealKey } from '../types';
 import {
   addDays,
   computeCycleStats,
   diffDays,
   formatReadableDate,
   formatShortDate,
+  getDailyNutritionTotals,
   getDayCompletionScore,
+  getMealLoggedItems,
   getMealPlanForDate,
+  isMealDone,
   toDateKey,
 } from '../utils/storage';
 
@@ -35,6 +39,8 @@ interface TodayTabProps {
   progressMap: Record<string, DailyProgress>;
   currentProgress: DailyProgress;
   onToggleMeal: (mealKey: MealKey) => void;
+  onOpenFoodLog: (mealKey: MealKey) => void;
+  onDeleteLoggedFood: (mealKey: MealKey, itemId: string) => void;
   onUpdateWater: (deltaMl: number) => void;
   onSetWater: (ml: number) => void;
   onToggleSunlight: () => void;
@@ -49,6 +55,12 @@ interface TodayTabProps {
 const MEAL_ORDER: MealKey[] = ['breakfast', 'lunch', 'evening', 'dinner'];
 const SUN_OPTIONS = [10, 15, 20, 30];
 
+const VERDICT_DOT: Record<FoodVerdict, string> = {
+  safe: 'bg-[#10B981]',
+  caution: 'bg-[#FBBF24]',
+  avoid: 'bg-[#F87171]',
+};
+
 export const TodayTab: React.FC<TodayTabProps> = ({
   selectedDate,
   onSelectDate,
@@ -56,6 +68,8 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   progressMap,
   currentProgress,
   onToggleMeal,
+  onOpenFoodLog,
+  onDeleteLoggedFood,
   onUpdateWater,
   onSetWater,
   onToggleSunlight,
@@ -72,6 +86,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
   const todayKey = toDateKey(new Date());
   const plan = useMemo(() => getMealPlanForDate(selectedDate), [selectedDate]);
   const score = useMemo(() => getDayCompletionScore(currentProgress), [currentProgress]);
+  const nutrition = useMemo(() => getDailyNutritionTotals(currentProgress), [currentProgress]);
   const cycleStats = useMemo(
     () => computeCycleStats(startDate, progressMap),
     [startDate, progressMap],
@@ -153,7 +168,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
               </button>
               <div>
                 <h2 className="text-lg font-bold tracking-tight text-[#F4F5F6] sm:text-xl">
-                  {plan.day}&apos;s Plan
+                  {plan.day}&apos;s Log
                 </h2>
                 <p className="text-xs font-medium text-[#9CA6A2]">
                   {formatReadableDate(selectedDate)}
@@ -169,9 +184,6 @@ export const TodayTab: React.FC<TodayTabProps> = ({
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
-            {plan.note && (
-              <p className="mt-2 text-xs text-[#9CA6A2]">{plan.note}</p>
-            )}
           </div>
 
           {/* Progress Ring */}
@@ -216,6 +228,55 @@ export const TodayTab: React.FC<TodayTabProps> = ({
           </div>
         </div>
 
+        {/* Live Daily Nutrition Totals */}
+        <div className="mt-3.5 grid grid-cols-4 gap-2 rounded-xl border border-[#23272B] bg-[#16191C] p-2.5 text-center tabular-nums">
+          <div>
+            <div className="text-[10px] font-medium text-[#9CA6A2]">Calories</div>
+            <div className="mt-0.5 text-sm font-extrabold text-[#F4F5F6]">
+              {nutrition.calories}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-medium text-[#9CA6A2]">Protein</div>
+            <div className="mt-0.5 text-sm font-extrabold text-[#6EE7B7]">
+              {nutrition.proteinG}g
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-medium text-[#9CA6A2]">Carbs</div>
+            <div className="mt-0.5 text-sm font-extrabold text-[#FCD34D]">
+              {nutrition.carbsG}g
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-medium text-[#9CA6A2]">Fat</div>
+            <div className="mt-0.5 text-sm font-extrabold text-[#C8D0CC]">
+              {nutrition.fatG}g
+            </div>
+          </div>
+        </div>
+
+        {nutrition.itemCount > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-3 px-0.5 text-[11px] font-medium text-[#9CA6A2] tabular-nums">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+              {nutrition.safeCount} safe
+            </span>
+            {nutrition.cautionCount > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#FBBF24]" />
+                {nutrition.cautionCount} caution
+              </span>
+            )}
+            {nutrition.avoidCount > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#F87171]" />
+                {nutrition.avoidCount} avoid
+              </span>
+            )}
+          </div>
+        )}
+
         {/* 30-Day Tracker Strip */}
         <div className="mt-4 border-t border-[#23272B] pt-3">
           <div className="mb-2 flex items-center justify-between">
@@ -232,7 +293,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
                 onClick={onOpenWeeklyPlan}
                 className="text-xs font-semibold text-[#34D399] transition hover:text-[#6EE7B7] hover:underline"
               >
-                7-Day Menu
+                Suggested Menu
               </button>
               <button
                 type="button"
@@ -322,84 +383,132 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         </div>
       </section>
 
-      {/* Main Content Grid: Meals + Daily Habits */}
+      {/* Main Content Grid: Logged Meals + Daily Habits */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Meals Column */}
         <section className="space-y-3 lg:col-span-7">
           <div className="flex items-center justify-between px-0.5">
             <h3 className="flex items-center gap-2 text-sm font-bold tracking-tight text-[#F4F5F6]">
               <Utensils className="h-4 w-4 text-[#34D399]" />
-              Kerala-Friendly Meals
+              My Food Log
             </h3>
             <span className="text-xs font-medium text-[#9CA6A2] tabular-nums">
-              {score.mealsDone} of 4 completed
+              {nutrition.itemCount} item{nutrition.itemCount === 1 ? '' : 's'} · {score.mealsDone}/4 meals
             </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {MEAL_ORDER.map((mealKey) => {
               const meta = MEAL_META[mealKey];
-              const done = currentProgress.meals[mealKey];
+              const items = getMealLoggedItems(currentProgress, mealKey);
+              const done = isMealDone(currentProgress, mealKey);
+              const slotKcal = Math.round(items.reduce((sum, i) => sum + i.calories, 0));
+              const slotProtein = Math.round(items.reduce((sum, i) => sum + i.proteinG, 0) * 10) / 10;
+
               return (
                 <div
                   key={mealKey}
-                  className={`group rounded-2xl border p-4 transition-all ${
+                  className={`rounded-2xl border p-4 transition-all ${
                     done
-                      ? 'border-[#1F5441] bg-[#0D1E18]'
-                      : 'border-[#23272B] bg-[#111315] hover:border-[#32383D]'
+                      ? 'border-[#1F5441] bg-[#0C1914]'
+                      : 'border-[#23272B] bg-[#111315]'
                   }`}
                 >
-                  <div className="flex items-start gap-3">
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={done}
-                      aria-label={`Mark ${meta.label} completed`}
-                      onClick={() => onToggleMeal(mealKey)}
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition ${
-                        done
-                          ? 'border-[#10B981] bg-[#10B981] text-[#051B14]'
-                          : 'border-[#3C444A] bg-transparent hover:border-[#34D399]'
-                      }`}
-                    >
-                      {done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onToggleMeal(mealKey)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span
-                          className={`text-sm font-bold ${
-                            done ? 'text-[#6EE7B7]' : 'text-[#F4F5F6]'
-                          }`}
-                        >
-                          {meta.label}
-                        </span>
-                        <span className="text-[11px] font-medium text-[#6E7874]">
-                          {meta.timeHint}
-                        </span>
-                      </div>
-                      <p
-                        className={`mt-1 text-sm leading-relaxed ${
-                          done ? 'text-[#6FA58E] line-through decoration-[#10B981]/40' : 'text-[#C8D0CC]'
+                  {/* Meal Header */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={done}
+                        aria-label={`Mark ${meta.label} completed`}
+                        onClick={() => onToggleMeal(mealKey)}
+                        className={`flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                          done
+                            ? 'border-[#10B981] bg-[#10B981] text-[#051B14]'
+                            : 'border-[#3C444A] bg-transparent hover:border-[#34D399]'
                         }`}
                       >
-                        {plan.meals[mealKey]}
-                      </p>
-                    </button>
+                        {done && <Check className="h-3 w-3 stroke-[3]" />}
+                      </button>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          <span className={`text-sm font-bold ${done ? 'text-[#6EE7B7]' : 'text-[#F4F5F6]'}`}>
+                            {meta.label}
+                          </span>
+                          <span className="text-[11px] font-medium text-[#6E7874]">
+                            {meta.timeHint}
+                          </span>
+                        </div>
+                        {items.length > 0 && slotKcal > 0 && (
+                          <div className="text-[11px] font-medium text-[#9CA6A2] tabular-nums">
+                            {slotKcal} kcal · {slotProtein}g protein
+                          </div>
+                        )}
+                      </div>
+                    </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onQuickCheckFood(mealKey)}
-                      title={`Check ${meta.label} photo with Gemini`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#23272B] bg-[#1A1D20] text-[#9CA6A2] transition hover:border-[#1F5441] hover:bg-[#0E241C] hover:text-[#34D399]"
-                    >
-                      <Camera className="h-4 w-4" />
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onQuickCheckFood(mealKey)}
+                        title={`Scan ${meta.label} photo with Gemini`}
+                        className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#23272B] bg-[#1A1D20] text-[#9CA6A2] transition hover:border-[#1F5441] hover:bg-[#0E241C] hover:text-[#34D399]"
+                      >
+                        <Camera className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenFoodLog(mealKey)}
+                        className="inline-flex h-8 items-center gap-1 rounded-xl bg-[#147C5B] px-2.5 text-xs font-bold text-white transition hover:bg-[#18916B]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Logged Items List */}
+                  {items.length > 0 ? (
+                    <div className="mt-3 space-y-1.5 border-t border-[#1D2421] pt-2.5">
+                      {items.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 rounded-xl bg-[#141917] px-3 py-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full ${VERDICT_DOT[item.healthTag]}`}
+                              />
+                              <span className="truncate text-xs font-semibold text-[#F4F5F6]">
+                                {item.name}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 pl-3.5 text-[10px] text-[#9CA6A2] tabular-nums">
+                              {item.servingLabel}
+                              {item.quantity !== 1 ? ` × ${item.quantity}` : ''}
+                              {item.calories > 0 ? ` · ${item.calories} kcal · ${item.proteinG}g P` : ''}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${item.name}`}
+                            onClick={() => onDeleteLoggedFood(mealKey, item.id)}
+                            className="rounded-lg p-1.5 text-[#6E7874] transition hover:bg-[#2A1215] hover:text-[#FCA5A5]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-dashed border-[#262B30] bg-[#14171A] px-3 py-2">
+                      <span className="truncate text-[11px] text-[#6E7874]">
+                        No food logged yet — tap <strong className="text-[#C8D0CC]">+ Add</strong> to search &amp; save
+                      </span>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -445,7 +554,6 @@ export const TodayTab: React.FC<TodayTabProps> = ({
               />
             </div>
 
-            {/* 12 glass pills (250ml each) */}
             <div className="mt-3 grid grid-cols-12 gap-1" aria-label="250ml water glasses">
               {Array.from({ length: totalGlasses }, (_, idx) => {
                 const filled = idx < filledGlasses;

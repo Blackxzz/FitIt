@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { DietChatTab } from './components/DietChatTab';
 import { FoodCheckerTab } from './components/FoodCheckerTab';
+import { FoodLogModal } from './components/FoodLogModal';
 import { LabsTab } from './components/LabsTab';
 import { SettingsModal } from './components/SettingsModal';
 import { TodayTab } from './components/TodayTab';
@@ -19,7 +20,9 @@ import type {
   AppSettings,
   ChatMessage,
   DailyProgress,
+  FoodCatalogItem,
   FoodCheckEntry,
+  LoggedFoodItem,
   MealKey,
   TabId,
   WalkSession,
@@ -32,11 +35,13 @@ import {
   getMealPlanForDate,
   loadAllProgress,
   loadChatMessages,
+  loadCustomFoods,
   loadFoodChecks,
   loadSettings,
   resetAllData,
   saveAllProgress,
   saveChatMessages,
+  saveCustomFoods,
   saveFoodChecks,
   saveSettings,
   toDateKey,
@@ -63,9 +68,11 @@ export default function App() {
     loadAllProgress(),
   );
   const [foodChecks, setFoodChecks] = useState<FoodCheckEntry[]>(() => loadFoodChecks());
+  const [customFoods, setCustomFoods] = useState<FoodCatalogItem[]>(() => loadCustomFoods());
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => loadChatMessages());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [weeklyPlanOpen, setWeeklyPlanOpen] = useState(false);
+  const [foodLogMealKey, setFoodLogMealKey] = useState<MealKey | null>(null);
   const [defaultMealSlot, setDefaultMealSlot] = useState<MealKey | 'any'>('any');
 
   useEffect(() => {
@@ -79,6 +86,10 @@ export default function App() {
   useEffect(() => {
     saveFoodChecks(foodChecks);
   }, [foodChecks]);
+
+  useEffect(() => {
+    saveCustomFoods(customFoods);
+  }, [customFoods]);
 
   useEffect(() => {
     saveChatMessages(chatMessages);
@@ -97,10 +108,11 @@ export default function App() {
     [progressMap, todayKey],
   );
 
-  const activeDayName = useMemo(
-    () => getMealPlanForDate(selectedDate).day,
+  const activeDayPlan = useMemo(
+    () => getMealPlanForDate(selectedDate),
     [selectedDate],
   );
+  const activeDayName = activeDayPlan.day;
 
   const cycleDay = useMemo(() => {
     const n = diffDays(settings.startDate, todayKey) + 1;
@@ -128,6 +140,52 @@ export default function App() {
         [mealKey]: !prev.meals[mealKey],
       },
     }));
+  };
+
+  const handleAddLoggedFood = (mealKey: MealKey, item: LoggedFoodItem) => {
+    updateCurrentDay((prev) => {
+      const existing = prev.foodLogs?.[mealKey] ?? [];
+      return {
+        ...prev,
+        meals: {
+          ...prev.meals,
+          [mealKey]: true,
+        },
+        foodLogs: {
+          ...prev.foodLogs,
+          [mealKey]: [...existing, item],
+        },
+      };
+    });
+  };
+
+  const handleDeleteLoggedFood = (mealKey: MealKey, itemId: string) => {
+    updateCurrentDay((prev) => {
+      const nextList = (prev.foodLogs?.[mealKey] ?? []).filter((i) => i.id !== itemId);
+      return {
+        ...prev,
+        meals: {
+          ...prev.meals,
+          [mealKey]: nextList.length > 0 ? true : false,
+        },
+        foodLogs: {
+          ...prev.foodLogs,
+          [mealKey]: nextList,
+        },
+      };
+    });
+  };
+
+  const handleSaveCustomFood = (item: FoodCatalogItem) => {
+    setCustomFoods((prev) => {
+      const exists = prev.some((f) => f.name.toLowerCase() === item.name.toLowerCase());
+      if (exists) return prev;
+      return [item, ...prev].slice(0, 100);
+    });
+  };
+
+  const handleDeleteCustomFood = (id: string) => {
+    setCustomFoods((prev) => prev.filter((f) => f.id !== id));
   };
 
   const handleUpdateWater = (deltaMl: number) => {
@@ -360,6 +418,8 @@ export default function App() {
               progressMap={progressMap}
               currentProgress={currentProgress}
               onToggleMeal={handleToggleMeal}
+              onOpenFoodLog={(mealKey) => setFoodLogMealKey(mealKey)}
+              onDeleteLoggedFood={handleDeleteLoggedFood}
               onUpdateWater={handleUpdateWater}
               onSetWater={handleSetWater}
               onToggleSunlight={handleToggleSunlight}
@@ -462,6 +522,23 @@ export default function App() {
         open={weeklyPlanOpen}
         activeDay={activeDayName}
         onClose={() => setWeeklyPlanOpen(false)}
+      />
+
+      <FoodLogModal
+        key={foodLogMealKey ?? 'closed'}
+        open={foodLogMealKey !== null}
+        mealKey={foodLogMealKey ?? 'breakfast'}
+        suggestedMealText={activeDayPlan.meals[foodLogMealKey ?? 'breakfast']}
+        customFoods={customFoods}
+        apiKey={effectiveKey.key}
+        onClose={() => setFoodLogMealKey(null)}
+        onAddFood={handleAddLoggedFood}
+        onSaveCustomFood={handleSaveCustomFood}
+        onDeleteCustomFood={handleDeleteCustomFood}
+        onOpenSettings={() => {
+          setFoodLogMealKey(null);
+          setSettingsOpen(true);
+        }}
       />
     </div>
   );

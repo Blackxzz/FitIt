@@ -7,11 +7,13 @@ import {
 import type {
   ChatMessage,
   DailyProgress,
+  FoodCatalogItem,
+  FoodCategory,
   FoodCheckResult,
   FoodVerdict,
   MealKey,
 } from '../types';
-import { getMealPlanForDate } from '../utils/storage';
+import { getDailyNutritionTotals, getMealLoggedItems, getMealPlanForDate } from '../utils/storage';
 
 const GEMINI_FALLBACK_MODELS = [
   'gemini-3.5-flash-lite',
@@ -61,12 +63,28 @@ function buildDietChatSystemInstruction(todayProgress?: DailyProgress): string {
       ? `\n- Logged walk sessions today: ${todayProgress.walkSessions.length} (${Math.round(todayProgress.walkSessions.reduce((s, w) => s + w.durationSec, 0) / 60)} min total)`
       : '';
 
+  const totals = todayProgress ? getDailyNutritionTotals(todayProgress) : null;
+  const formatMealSummary = (key: MealKey) => {
+    if (!todayProgress) return 'None';
+    const logged = getMealLoggedItems(todayProgress, key);
+    if (logged.length > 0) {
+      return logged
+        .map((i) => `${i.name} (${i.servingLabel}${i.quantity !== 1 ? ` × ${i.quantity}` : ''}, ${Math.round(i.calories)} kcal)`)
+        .join(', ');
+    }
+    return todayProgress.meals[key] ? 'Marked done (no specific food logged)' : 'Not logged yet';
+  };
+
   const progressBlock = todayProgress
     ? `\n\nToday's Logged Progress (${todayProgress.date}, ${todayPlan?.day ?? ''}):
-- Breakfast completed: ${todayProgress.meals.breakfast ? 'Yes' : 'No'}
-- Lunch completed: ${todayProgress.meals.lunch ? 'Yes' : 'No'}
-- Evening snack completed: ${todayProgress.meals.evening ? 'Yes' : 'No'}
-- Dinner completed: ${todayProgress.meals.dinner ? 'Yes' : 'No'}
+- Breakfast eaten: ${formatMealSummary('breakfast')}
+- Lunch eaten: ${formatMealSummary('lunch')}
+- Evening snack eaten: ${formatMealSummary('evening')}
+- Dinner eaten: ${formatMealSummary('dinner')}${
+        totals && totals.itemCount > 0
+          ? `\n- Logged Totals so far: ${totals.calories} kcal | Protein ${totals.proteinG}g | Carbs ${totals.carbsG}g | Fat ${totals.fatG}g | Fiber ${totals.fiberG}g (${totals.safeCount} safe, ${totals.cautionCount} caution, ${totals.avoidCount} avoid)`
+          : ''
+      }
 - Water drank: ${(todayProgress.waterMl / 1000).toFixed(2)}L / ${(USER_PROFILE.dailyWaterTargetMl / 1000).toFixed(1)}L
 - Sunlight: ${todayProgress.sunlightDone ? `Done (${todayProgress.sunlightMinutes || 15} min)` : 'Not yet'}
 - Post-meal walk: ${todayProgress.walkDone ? `Done (${todayProgress.walkMinutes || 10} min)` : 'Not yet'}${watchBlock}${walkSessionsBlock}`
@@ -254,6 +272,88 @@ IMPORTANT:
       language: 'Auto',
     };
   }
+}
+
+export async function estimateFoodWithGemini(params: {
+  apiKey: string;
+  query: string;
+  mealSlot: MealKey;
+}): Promise<FoodCatalogItem> {
+  const { apiKey, query, mealSlot } = params;
+  const ai = new GoogleGenAI({ apiKey });
+
+  const response = await generateWithFallback(ai, {
+    contents: `Estimate realistic nutrition per typical Kerala/Indian serving for: "${query.trim()}" (eaten for ${mealSlot}). Evaluate specifically for Noel Thomas (HbA1c 5.6% borderline, Vitamin D 28.4 borderline low, Uric Acid 6.4 normal male).`,
+    config: {
+      systemInstruction: `${BASE_SYSTEM_INSTRUCTION}
+Return ONLY structured JSON for a food tracker entry.
+- Set "healthTag" strictly to "safe", "caution", or "avoid".
+- Set "category" strictly to one of: "kerala", "protein", "grains", "veg", "fruits", "snacks", "dairy", "drinks".
+- Give practical realistic estimates for calories, proteinG, carbsG, fatG, fiberG.
+- Keep "labNote" to one short practical sentence referencing HbA1c, Vitamin D, or Uric Acid if relevant.`,
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          malayalam: { type: Type.STRING },
+          category: { type: Type.STRING },
+          defaultServing: { type: Type.STRING },
+          calories: { type: Type.NUMBER },
+          proteinG: { type: Type.NUMBER },
+          carbsG: { type: Type.NUMBER },
+          fatG: { type: Type.NUMBER },
+          fiberG: { type: Type.NUMBER },
+          healthTag: { type: Type.STRING },
+          labNote: { type: Type.STRING },
+        },
+        required: [
+          'name',
+          'defaultServing',
+          'calories',
+          'proteinG',
+          'carbsG',
+          'fatG',
+          'healthTag',
+          'labNote',
+        ],
+      },
+    },
+  });
+
+  const raw = (response.text || '').trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+  const parsed = JSON.parse(raw) as Partial<FoodCatalogItem>;
+  const validCategories: FoodCategory[] = [
+    'kerala',
+    'protein',
+    'grains',
+    'veg',
+    'fruits',
+    'snacks',
+    'dairy',
+    'drinks',
+  ];
+  const cat = validCategories.includes(parsed.category as FoodCategory)
+    ? (parsed.category as FoodCategory)
+    : 'kerala';
+
+  return {
+    id: `custom-${Date.now()}`,
+    name: parsed.name?.trim() || query.trim(),
+    malayalam: parsed.malayalam?.trim() || undefined,
+    keywords: [query.trim().toLowerCase(), ...(parsed.name?.toLowerCase().split(/\s+/) ?? [])],
+    category: cat,
+    defaultServing: parsed.defaultServing?.trim() || '1 serving',
+    calories: Math.max(0, Math.round(Number(parsed.calories) || 0)),
+    proteinG: Math.max(0, Math.round((Number(parsed.proteinG) || 0) * 10) / 10),
+    carbsG: Math.max(0, Math.round((Number(parsed.carbsG) || 0) * 10) / 10),
+    fatG: Math.max(0, Math.round((Number(parsed.fatG) || 0) * 10) / 10),
+    fiberG: Math.max(0, Math.round((Number(parsed.fiberG) || 0) * 10) / 10),
+    healthTag: normalizeVerdict(String(parsed.healthTag || 'caution')),
+    labNote: parsed.labNote?.trim() || 'Estimated by Gemini for Noel’s health profile.',
+    isCustom: true,
+  };
 }
 
 export async function askDietChatWithGemini(params: {
