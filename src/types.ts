@@ -23,6 +23,7 @@ export interface WatchMetrics {
   steps: number;
   distanceMeters: number;
   caloriesKcal: number;
+  caloriesType?: 'active' | 'total';
   heartRateLatestBpm?: number;
   heartRateAvgBpm?: number;
   heartRateMinBpm?: number;

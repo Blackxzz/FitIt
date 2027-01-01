@@ -89,7 +89,7 @@ export function getMealLoggedItems(progress: DailyProgress, mealKey: MealKey): L
 }
 
 export function isMealDone(progress: DailyProgress, mealKey: MealKey): boolean {
-  return Boolean(progress.meals[mealKey]) || getMealLoggedItems(progress, mealKey).length > 0;
+  return Boolean(progress.meals[mealKey]);
 }
 
 export function getDailyNutritionTotals(progress: DailyProgress): {
@@ -261,18 +261,21 @@ export function resetAllData(): void {
   window.localStorage.removeItem(KEYS.progress);
   window.localStorage.removeItem(KEYS.foodChecks);
   window.localStorage.removeItem(KEYS.chat);
+  window.localStorage.removeItem(KEYS.customFoods);
 }
 
 export function exportBackupJson(
   settings: AppSettings,
   progressMap: Record<string, DailyProgress>,
   foodChecks: FoodCheckEntry[],
+  customFoods: FoodCatalogItem[] = [],
 ): string {
   const exportPayload = {
     exportedAt: new Date().toISOString(),
     profile: USER_PROFILE.name,
     startDate: settings.startDate,
     progress: progressMap,
+    customFoods,
     foodCheckCount: foodChecks.length,
     foodChecks: foodChecks.map(({ imageDataUrl: _omit, ...rest }) => rest),
   };

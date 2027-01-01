@@ -276,9 +276,23 @@ export default function App() {
   const handleDeleteWalkSession = (id: string) => {
     updateCurrentDay((prev) => {
       const nextSessions = (prev.walkSessions ?? []).filter((s) => s.id !== id);
+      const sessionMins = Math.round(
+        nextSessions.reduce((sum, s) => sum + s.durationSec, 0) / 60,
+      );
+      const watchMins = prev.watchMetrics?.exerciseMinutes ?? 0;
+      const nextWalkMins = Math.max(sessionMins, watchMins);
+      const hasWalkMeal = Boolean(
+        prev.walkMeals?.breakfast || prev.walkMeals?.lunch || prev.walkMeals?.dinner,
+      );
+      const nextWalkDone =
+        nextWalkMins >= USER_PROFILE.walkTargetMin ||
+        nextSessions.some((s) => s.durationSec >= 60) ||
+        hasWalkMeal;
       return {
         ...prev,
         walkSessions: nextSessions,
+        walkMinutes: nextWalkMins,
+        walkDone: nextWalkDone,
       };
     });
   };
@@ -304,6 +318,7 @@ export default function App() {
     resetAllData();
     setProgressMap({});
     setFoodChecks([]);
+    setCustomFoods([]);
     setChatMessages([]);
   };
 
@@ -432,7 +447,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'walk' && (
+          <div className={activeTab === 'walk' ? '' : 'hidden'}>
             <WalkTab
               selectedDate={selectedDate}
               currentProgress={currentProgress}
@@ -440,7 +455,7 @@ export default function App() {
               onDeleteWalkSession={handleDeleteWalkSession}
               onSaveWatchMetrics={handleSaveWatchMetrics}
             />
-          )}
+          </div>
 
           {activeTab === 'check' && (
             <FoodCheckerTab
@@ -510,9 +525,11 @@ export default function App() {
         key={settingsOpen ? 'open' : 'closed'}
         open={settingsOpen}
         settings={settings}
+        effectiveApiKey={effectiveKey.key}
         keySource={effectiveKey.source}
         progressMap={progressMap}
         foodChecks={foodChecks}
+        customFoods={customFoods}
         onClose={() => setSettingsOpen(false)}
         onSaveSettings={setSettings}
         onResetAllData={handleResetAll}

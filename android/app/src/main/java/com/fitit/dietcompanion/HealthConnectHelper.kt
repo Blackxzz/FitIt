@@ -27,6 +27,7 @@ data class HealthMetricsResult(
     val steps: Long,
     val distanceMeters: Double,
     val caloriesKcal: Double,
+    val caloriesType: String,
     val heartRateLatestBpm: Long?,
     val heartRateAvgBpm: Long?,
     val heartRateMinBpm: Long?,
@@ -136,6 +137,7 @@ object HealthConnectHelper {
                 }
 
                 var caloriesKcal = 0.0
+                var caloriesType = "active"
                 if (granted.contains(HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class))) {
                     val agg = client.aggregate(
                         AggregateRequest(
@@ -154,6 +156,7 @@ object HealthConnectHelper {
                         )
                     )
                     caloriesKcal = agg[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0
+                    if (caloriesKcal > 0.0) caloriesType = "total"
                     agg.dataOrigins.forEach { sources.add(it.packageName) }
                 }
 
@@ -203,6 +206,7 @@ object HealthConnectHelper {
                         steps = steps,
                         distanceMeters = distanceMeters,
                         caloriesKcal = caloriesKcal,
+                        caloriesType = caloriesType,
                         heartRateLatestBpm = hrLatest,
                         heartRateAvgBpm = hrAvg,
                         heartRateMinBpm = hrMin,

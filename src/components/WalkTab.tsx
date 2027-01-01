@@ -331,6 +331,7 @@ export const WalkTab: React.FC<WalkTabProps> = ({
       steps: stepsVal,
       distanceMeters: currentProgress.watchMetrics?.distanceMeters || Math.round(stepsVal * 0.76),
       caloriesKcal: calVal || Math.round(stepsVal * 0.04),
+      caloriesType: 'active',
       heartRateLatestBpm: Number.isFinite(hrVal) ? hrVal : undefined,
       heartRateAvgBpm: currentProgress.watchMetrics?.heartRateAvgBpm ?? (Number.isFinite(hrVal) ? hrVal : undefined),
       heartRateMinBpm: currentProgress.watchMetrics?.heartRateMinBpm,
@@ -624,7 +625,7 @@ export const WalkTab: React.FC<WalkTabProps> = ({
             <div className="rounded-xl border border-[#23272B] bg-[#16191C] p-3">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9CA6A2]">
                 <Flame className="h-3.5 w-3.5 text-[#FBBF24]" />
-                Calories
+                {metrics?.caloriesType === 'total' ? 'Total kcal' : 'Active kcal'}
               </div>
               <div className="mt-1 text-lg font-extrabold text-[#F4F5F6] tabular-nums">
                 {metrics?.caloriesKcal ? `${Math.round(metrics.caloriesKcal)}` : '—'}

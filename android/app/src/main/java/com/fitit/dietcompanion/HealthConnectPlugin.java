@@ -85,6 +85,9 @@ public class HealthConnectPlugin extends Plugin {
             call.reject("Health Connect is not available on this device (" + status + ").");
             return;
         }
+        if (pendingPermissionCall != null) {
+            pendingPermissionCall.reject("Superseded by a newer Health Connect permission request.");
+        }
         pendingPermissionCall = call;
         Set<String> required = HealthConnectHelper.INSTANCE.getREQUIRED_PERMISSIONS();
         getActivity().runOnUiThread(() -> permissionLauncher.launch(required));
@@ -106,6 +109,7 @@ public class HealthConnectPlugin extends Plugin {
                 ret.put("steps", result.getSteps());
                 ret.put("distanceMeters", result.getDistanceMeters());
                 ret.put("caloriesKcal", result.getCaloriesKcal());
+                ret.put("caloriesType", result.getCaloriesType());
                 if (result.getHeartRateLatestBpm() != null) {
                     ret.put("heartRateLatestBpm", result.getHeartRateLatestBpm());
                 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -10,15 +10,17 @@ import {
   X,
 } from 'lucide-react';
 import { formatGeminiError, testGeminiConnection } from '../services/gemini';
-import type { AppSettings, DailyProgress, FoodCheckEntry } from '../types';
+import type { AppSettings, DailyProgress, FoodCatalogItem, FoodCheckEntry } from '../types';
 import { exportBackupJson } from '../utils/storage';
 
 interface SettingsModalProps {
   open: boolean;
   settings: AppSettings;
+  effectiveApiKey: string;
   keySource: 'localStorage' | 'env' | 'none';
   progressMap: Record<string, DailyProgress>;
   foodChecks: FoodCheckEntry[];
+  customFoods: FoodCatalogItem[];
   onClose: () => void;
   onSaveSettings: (next: AppSettings) => void;
   onResetAllData: () => void;
@@ -27,9 +29,11 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   settings,
+  effectiveApiKey,
   keySource,
   progressMap,
   foodChecks,
+  customFoods,
   onClose,
   onSaveSettings,
   onResetAllData,
@@ -40,6 +44,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!open) return null;
 
@@ -50,11 +63,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       startDate: startDateInput || settings.startDate,
     });
     setTestMessage({ ok: true, text: 'Settings saved locally.' });
-    setTimeout(() => onClose(), 400);
+    closeTimerRef.current = window.setTimeout(() => onClose(), 400);
   };
 
   const handleTest = async () => {
-    const keyToTest = apiKeyInput.trim();
+    const keyToTest = apiKeyInput.trim() || effectiveApiKey.trim();
     if (!keyToTest) {
       setTestMessage({ ok: false, text: 'Paste a Gemini API key first to test.' });
       return;
@@ -72,7 +85,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleExport = () => {
-    const json = exportBackupJson(settings, progressMap, foodChecks);
+    const json = exportBackupJson(settings, progressMap, foodChecks, customFoods);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
